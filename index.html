@@ -49,6 +49,8 @@ button { cursor: pointer; }
   z-index: 30;
 }
 .brand-lockup { display: flex; align-items: center; min-width: 0; }
+.brand-link { display: inline-flex; align-items: center; border-radius: 4px; }
+.brand-link:focus-visible { outline: 2px solid var(--red); outline-offset: 5px; }
 .brand-logo { display: block; width: clamp(230px, 27vw, 364px); max-height: 48px; height: auto; object-fit: contain; object-position: left center; }
 
 main { width: min(1600px, 100%); margin: 0 auto; }
@@ -456,6 +458,20 @@ input:focus, textarea:focus { border-color: var(--red); box-shadow: 0 0 0 3px rg
   .phone-shell.final-preview-shell { max-width:410px; margin:0 auto; }
   .final-site-preview { zoom:.50; }
 }
+
+.site-footer {
+  width: min(1600px, 100%);
+  margin: 0 auto;
+  padding: 22px clamp(18px, 4vw, 64px) 30px;
+  color: #746d61;
+  font-size: 11px;
+  line-height: 1.65;
+  text-align: left;
+  border-top: 1px solid rgba(118, 107, 90, .20);
+}
+.site-footer p { margin: 0; }
+.site-footer .copyright-en { display: block; margin-top: 2px; font-size: 10px; letter-spacing: .01em; }
+
 @media(max-width:520px){
   .phone-shell.final-preview-shell { max-width:100%; }
   .final-site-preview { zoom:.44; }
@@ -466,7 +482,9 @@ input:focus, textarea:focus { border-color: var(--red); box-shadow: 0 0 0 3px rg
 <body>
   <header class="site-header">
     <div class="brand-lockup" aria-label="Asian Network of Industrial Heritage">
-      <img class="brand-logo" src="assets/anih-logo.png" alt="Asian Network of Industrial Heritage 亞洲產業文化資產資訊平臺" />
+      <a class="brand-link" href="https://anih.culture.tw/index/zh-tw" target="_blank" rel="noopener noreferrer" aria-label="前往亞洲產業文化資產平臺官網 / Visit the ANIH official website">
+        <img class="brand-logo" src="assets/anih-logo.png" alt="Asian Network of Industrial Heritage 亞洲產業文化資產資訊平臺" />
+      </a>
     </div>
   </header>
 
@@ -718,6 +736,10 @@ input:focus, textarea:focus { border-color: var(--red); box-shadow: 0 0 0 3px rg
       </div>
     </section>
   </main>
+
+  <footer class="site-footer">
+    <p>亞洲產業文化資產平臺 版權所有 2026<span class="copyright-en">© Asian Network of Industrial Heritage. All Rights Reserved.</span></p>
+  </footer>
 
   <div class="submit-modal-backdrop" id="submitModal" role="dialog" aria-modal="true" aria-labelledby="submitModalTitle">
     <div class="submit-modal">
