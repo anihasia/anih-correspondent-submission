@@ -221,6 +221,62 @@ input:focus, textarea:focus { border-color: var(--red); box-shadow: 0 0 0 3px rg
 .toast { position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 18px); z-index: 100; min-width: 220px; max-width: min(520px, calc(100vw - 32px)); padding: 11px 15px; border-radius: 999px; background: #211f1a; color: white; font-size: 12px; text-align: center; opacity: 0; pointer-events: none; transition: .25s; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+
+/* Submission acknowledgement: appears immediately after the user clicks Submit. */
+.submit-notice {
+  display:none;
+  margin-top:14px;
+  padding:15px 17px;
+  border:1px solid #c8bca8;
+  border-left:4px solid var(--red);
+  border-radius:14px;
+  background:#fbf7ef;
+  color:#332f29;
+  line-height:1.6;
+}
+.submit-notice.show { display:block; animation:noticeIn .24s ease-out; }
+.submit-notice strong { display:block; font-size:14px; margin-bottom:3px; }
+.submit-notice span { display:block; color:#6e675d; font-size:12px; }
+@keyframes noticeIn { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
+
+.submit-modal-backdrop {
+  position:fixed;
+  inset:0;
+  z-index:300;
+  display:none;
+  place-items:center;
+  padding:24px;
+  background:rgba(35,31,26,.28);
+  backdrop-filter:blur(2px);
+}
+.submit-modal-backdrop.show { display:grid; }
+.submit-modal {
+  width:min(470px, 100%);
+  padding:24px 24px 20px;
+  border:1px solid rgba(119,103,83,.28);
+  border-radius:20px;
+  background:#fbf8f2;
+  box-shadow:0 24px 70px rgba(37,31,25,.22);
+  color:#2f2a25;
+}
+.submit-modal-mark {
+  width:38px;
+  height:38px;
+  display:grid;
+  place-items:center;
+  margin-bottom:14px;
+  border-radius:50%;
+  background:#efe4d6;
+  color:var(--red);
+  font-size:20px;
+  font-weight:900;
+}
+.submit-modal h3 { margin:0 0 8px; font-size:18px; line-height:1.35; }
+.submit-modal p { margin:0; color:#6b6359; font-size:13px; line-height:1.72; }
+.submit-modal p + p { margin-top:8px; }
+.submit-modal-actions { display:flex; justify-content:flex-end; margin-top:18px; }
+.submit-modal-actions .btn { min-width:118px; }
+
 @media (max-width: 1180px) {
   #profileForm { grid-template-columns: 1fr 360px; }
   .heritage-panel { grid-column: 1 / 2; grid-row: 2; }
@@ -652,12 +708,28 @@ input:focus, textarea:focus { border-color: var(--red); box-shadow: 0 0 0 3px rg
         <button class="btn secondary" type="button" id="saveDraftBtn">儲存草稿 <span>Save Draft</span></button>
         <button class="btn primary" type="button" id="submitBtn">提交資料 <span>Submit</span></button>
       </div>
+      <div class="submit-notice" id="submitNotice" role="status" aria-live="polite">
+        <strong>資料已開始送出，請勿重複提交。</strong>
+        <span>Your submission has been sent for processing. No further action is needed. Please keep this page open until the confirmation appears.</span>
+      </div>
       <div class="submission-success" id="submissionSuccess" role="status" aria-live="polite">
         <strong>資料已成功送出！Thank you — your submission has been received.</strong>
         <span>ANIH 團隊將進行資料確認及必要的中英翻譯。Submission ID: <code id="submissionIdText"></code></span>
       </div>
     </section>
   </main>
+
+  <div class="submit-modal-backdrop" id="submitModal" role="dialog" aria-modal="true" aria-labelledby="submitModalTitle">
+    <div class="submit-modal">
+      <div class="submit-modal-mark">✓</div>
+      <h3 id="submitModalTitle">資料已開始送出</h3>
+      <p>系統已收到您的送出指令，資料與照片正在背景處理。<strong>請勿再次點擊「提交資料」</strong>，您不需要再做任何操作。</p>
+      <p>Your submission is now being processed. <strong>Please do not click Submit again.</strong> No further action is needed.</p>
+      <div class="submit-modal-actions">
+        <button class="btn primary" type="button" id="submitModalClose">了解 <span>Got it</span></button>
+      </div>
+    </div>
+  </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -671,7 +743,9 @@ input:focus, textarea:focus { border-color: var(--red); box-shadow: 0 0 0 3px rg
 (() => {
   const STORAGE_DRAFT = 'anih-correspondent-draft-v1';
   const MAX_FILE_SIZE = 6 * 1024 * 1024;
-  const SUBMIT_TIMEOUT_MS = 45000;
+  const SUBMIT_TIMEOUT_MS = 120000;
+  let submitProgressTimer1 = null;
+  let submitProgressTimer2 = null;
   const BACKEND_URL = String(window.ANIH_CONFIG?.appsScriptWebAppUrl || '').trim();
   let submitTimer = null;
   let isSubmitting = false;
@@ -986,6 +1060,14 @@ input:focus, textarea:focus { border-color: var(--red); box-shadow: 0 0 0 3px rg
     showToast.timer = setTimeout(() => toast.classList.remove('show'), 2800);
   }
 
+  function showSubmitAcknowledgement() {
+    $('submitNotice').classList.add('show');
+    $('submitModal').classList.add('show');
+  }
+  function hideSubmitModal() {
+    $('submitModal').classList.remove('show');
+  }
+
 
   function backendReady() {
     return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec(?:\?.*)?$/.test(BACKEND_URL);
@@ -996,8 +1078,12 @@ input:focus, textarea:focus { border-color: var(--red); box-shadow: 0 0 0 3px rg
     const btn = $('submitBtn');
     btn.disabled = active;
     btn.innerHTML = active
-      ? '送出中… <span>Submitting…</span>'
+      ? '資料處理中，請勿重複點擊 <span>Processing — do not resubmit</span>'
       : '提交資料 <span>Submit</span>';
+    if (!active) {
+      clearTimeout(submitProgressTimer1);
+      clearTimeout(submitProgressTimer2);
+    }
   }
 
   function buildCloudPayload() {
@@ -1028,13 +1114,29 @@ input:focus, textarea:focus { border-color: var(--red); box-shadow: 0 0 0 3px rg
     cloudForm.action = BACKEND_URL;
     $('cloudPayload').value = JSON.stringify(buildCloudPayload());
     $('submissionSuccess').classList.remove('show');
+    $('submitNotice').classList.remove('show');
     setSubmitting(true);
+    showSubmitAcknowledgement();
+
+    clearTimeout(submitProgressTimer1);
+    clearTimeout(submitProgressTimer2);
+    submitProgressTimer1 = setTimeout(() => {
+      if (!isSubmitting) return;
+      $('submitBtn').innerHTML = '資料處理中，請勿重複點擊 <span>Processing — do not resubmit</span>';
+      showToast('資料與照片正在處理中，不需要再次操作。Your submission is being processed.');
+    }, 2500);
+    submitProgressTimer2 = setTimeout(() => {
+      if (!isSubmitting) return;
+      $('submitBtn').innerHTML = '已送出，系統處理中 <span>Sent — processing</span>';
+      showToast('已送出，系統仍在完成雲端處理，請勿重複提交。Sent — processing is still underway.');
+    }, 8000);
 
     clearTimeout(submitTimer);
     submitTimer = setTimeout(() => {
       if (!isSubmitting) return;
-      setSubmitting(false);
-      showToast('送出逾時，請確認網路後再試一次。Submission timed out; please try again.');
+      $('submitBtn').innerHTML = '已送出，等待確認 <span>Sent — awaiting confirmation</span>';
+      $('submitNotice').classList.add('show');
+      showToast('雲端確認較慢，請勿重複送出。如有需要，請聯繫 ANIH 團隊確認。Cloud confirmation is taking longer than usual; please do not resubmit.');
     }, SUBMIT_TIMEOUT_MS);
 
     cloudForm.submit();
@@ -1050,6 +1152,8 @@ input:focus, textarea:focus { border-color: var(--red); box-shadow: 0 0 0 3px rg
     setSubmitting(false);
 
     if (data.ok) {
+      hideSubmitModal();
+      $('submitNotice').classList.remove('show');
       localStorage.removeItem(STORAGE_DRAFT);
       $('submissionIdText').textContent = data.submissionId || '—';
       $('submissionSuccess').classList.add('show');
@@ -1058,21 +1162,33 @@ input:focus, textarea:focus { border-color: var(--red); box-shadow: 0 0 0 3px rg
       showToast('資料已成功送出，謝謝！Submission received.');
       $('submissionSuccess').scrollIntoView({ behavior:'smooth', block:'center' });
     } else {
+      hideSubmitModal();
+      $('submitNotice').classList.remove('show');
       showToast(data.message || '送出失敗，請稍後再試。Submission failed; please try again.');
     }
   });
 
-  async function compressImage(file, maxDimension = 1600, quality = .82) {
+  async function compressImage(file, maxDimension = 1280, quality = .70) {
     const dataUrl = await fileToDataUrl(file);
     const image = await loadImage(dataUrl);
-    const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(image.naturalWidth * scale);
-    canvas.height = Math.round(image.naturalHeight * scale);
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const outType = file.type === 'image/png' && file.size < 1200000 ? 'image/png' : 'image/jpeg';
-    return canvas.toDataURL(outType, outType === 'image/jpeg' ? quality : undefined);
+
+    function render(maxDim, q) {
+      const scale = Math.min(1, maxDim / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const ctx = canvas.getContext('2d', { alpha: false });
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/jpeg', q);
+    }
+
+    // Keep web-use photos compact so Apps Script + Drive can finish faster.
+    let output = render(maxDimension, quality);
+    if (output.length > 950000) output = render(1080, .64);
+    if (output.length > 750000) output = render(900, .60);
+    return output;
   }
   function fileToDataUrl(file) {
     return new Promise((resolve, reject) => {
@@ -1132,7 +1248,9 @@ input:focus, textarea:focus { border-color: var(--red); box-shadow: 0 0 0 3px rg
   setupDropZone('heritageDropZone', 'heritagePhoto', 'heritage');
 
   $('saveDraftBtn').addEventListener('click', saveDraft);
-  $('submitBtn').addEventListener('click', submitToCloud);
+    $('submitModalClose').addEventListener('click', hideSubmitModal);
+
+$('submitBtn').addEventListener('click', submitToCloud);
 
   // Keep the 720px formal profile layout fully visible inside the preview column.
   // The shell itself scrolls vertically, while horizontal overflow is prevented.
